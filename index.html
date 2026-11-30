@@ -196,6 +196,7 @@ img{max-width:100%}[hidden]{display:none!important}
 <script src="vendor/JsBarcode.all.min.js"></script>
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="vendor/html5-qrcode.min.js"></script>
+<script src="vendor/supabase.js"></script>
 <script>
 (function(){
 "use strict";
@@ -379,6 +380,9 @@ function sheetHTML(){
     <div class="field"><label for="bk-file">Zaxira fayli (.json)</label><input id="bk-file" type="file" accept=".json,application/json"></div>
     ${ui.pendingImport?`<p class="note">Faylda: ${ui.pendingImport.c.savdo} ta sotuv, ${ui.pendingImport.c.qarz} ta qarz, ${ui.pendingImport.c.mahsulot} ta mahsulot.</p><button class="btn danger wide" data-act="bkimport">Ha, shu zaxiradan tiklansin</button>`:""}
     ${ui.err?`<p class="err">${esc(ui.err)}</p>`:""}
+    <span class="step">Onlayn baza</span>
+    <p class="note">${SYNC.session?`Ulangan: ${esc(SYNC.session.user&&SYNC.session.user.email||"")}. Yuborilishi kutilayotgan yozuvlar: ${SYNC.pending}.${SYNC.status?" "+esc(SYNC.status):""}`:"Ulanmagan."}</p>
+    ${SYNC.session?`<button class="btn ghost" data-act="logout">Akkauntdan chiqish</button>`:""}
     <button class="btn ghost" data-act="close">Yopish</button>`;
   if(ui.sheet==="rate")return `<h3>Dollar kursi</h3>
     <p class="note">Kelgan narxi dollarda yozilgan mahsulotlar shu kurs bilan so'mga aylantiriladi. Kursni o'zingiz yangilab turasiz.${rateDate?" Oxirgi marta: "+esc(human(rateDate))+".":""}</p>
@@ -585,6 +589,7 @@ document.addEventListener("click",async e=>{
   if(a==="close"){close();return}
   if(a==="rate"){ui.err="";ui.sheet="rate";renderSheet();return}
   if(a==="cam"){openCamera();return}
+  if(a==="logout"){SYNC.logout();return}
   if(a==="backup"){ui.err="";ui.pendingImport=null;ui.sheet="backup";renderSheet();return}
   if(a==="bkexport"){const body=JSON.stringify(LDB.dump(),null,1);try{const r=await dl.save({filename:`sportup-zaxira-${today()}.json`,data:body});if(r&&r.status==="saved")toast("Zaxira saqlandi")}catch(err){const c=err&&err.code;if(c!=="cancelled")toast("Saqlanmadi, qayta urinib ko'ring")}return}
   if(a==="bkimport"){const p=ui.pendingImport;if(!p)return;try{LDB.restore(p.data);ui.pendingImport=null;toast("Zaxiradan tiklandi");close()}catch(err){ui.err="Tiklab bo'lmadi: fayl buzilgan.";renderSheet()}return}
@@ -741,6 +746,7 @@ const LDB=(()=>{
   let data={};try{data=JSON.parse(localStorage.getItem(KEY)||"{}")||{}}catch(e){data={}}
   COLS.forEach(c=>{if(!data[c]||typeof data[c]!=="object")data[c]={}});
   const listeners={};COLS.forEach(c=>listeners[c]=[]);const docL={};
+  const hook=(c,id)=>{try{if(window.__ldbHook)window.__ldbHook(c,id,data[c][id]===undefined?null:JSON.parse(JSON.stringify(data[c][id])))}catch(e){}};
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){const er=new Error("quota");er.code="quota_exceeded";throw er}};
   const snapOf=c=>({docs:Object.entries(data[c]).map(([id,v])=>({id,data:()=>JSON.parse(JSON.stringify(v))})),metadata:{fromCache:false}});
   const emit=(c,id)=>{queueMicrotask(()=>{listeners[c].forEach(f=>{try{f(snapOf(c))}catch(e){}});
@@ -748,9 +754,9 @@ const LDB=(()=>{
   const docSnap=(c,id)=>({exists:!!data[c][id],data:()=>data[c][id]?JSON.parse(JSON.stringify(data[c][id])):undefined});
   const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
   const ref=(c,id)=>({id,
-    set:async b=>{const prev=data[c][id];data[c][id]=JSON.parse(JSON.stringify(b));try{save()}catch(e){if(prev===undefined)delete data[c][id];else data[c][id]=prev;throw e}emit(c,id)},
-    update:async b=>{const prev=data[c][id];data[c][id]=Object.assign({},prev||{},JSON.parse(JSON.stringify(b)));try{save()}catch(e){data[c][id]=prev;throw e}emit(c,id)},
-    delete:async()=>{const prev=data[c][id];delete data[c][id];try{save()}catch(e){data[c][id]=prev;throw e}emit(c,id)},
+    set:async b=>{const prev=data[c][id];data[c][id]=JSON.parse(JSON.stringify(b));try{save()}catch(e){if(prev===undefined)delete data[c][id];else data[c][id]=prev;throw e}emit(c,id);hook(c,id)},
+    update:async b=>{const prev=data[c][id];data[c][id]=Object.assign({},prev||{},JSON.parse(JSON.stringify(b)));try{save()}catch(e){data[c][id]=prev;throw e}emit(c,id);hook(c,id)},
+    delete:async()=>{const prev=data[c][id];delete data[c][id];try{save()}catch(e){data[c][id]=prev;throw e}emit(c,id);hook(c,id)},
     onSnapshot:(f)=>{const k=c+"/"+id;(docL[k]=docL[k]||[]).push(f);queueMicrotask(()=>f(docSnap(c,id)));return()=>{docL[k]=docL[k].filter(x=>x!==f)}}});
   return{
     collection:c=>{if(!data[c]){data[c]={};listeners[c]=[]}return{
@@ -762,7 +768,9 @@ const LDB=(()=>{
     restore:obj=>{const d=obj&&obj.data;if(!d||typeof d!=="object")throw new Error("bad");
       const next={};COLS.forEach(c=>{next[c]=d[c]&&typeof d[c]==="object"?d[c]:{}});
       const prev=data;data=next;try{save()}catch(e){data=prev;throw e}
-      COLS.forEach(c=>{if(!listeners[c])listeners[c]=[];emit(c,"kurs")})}
+      COLS.forEach(c=>{if(!listeners[c])listeners[c]=[];emit(c,"kurs");Object.keys(data[c]).forEach(id=>hook(c,id))})},
+    applyRemote:(c,id,obj)=>{if(!data[c]){data[c]={};listeners[c]=[]}if(obj===null||obj===undefined){if(!(id in data[c]))return;delete data[c][id]}else data[c][id]=obj;try{save()}catch(e){}emit(c,id)},
+    all:()=>{const out=[];Object.keys(data).forEach(c=>Object.keys(data[c]).forEach(id=>out.push([c,id,JSON.parse(JSON.stringify(data[c][id]))])));return out}
   }})();
 
 /* ---- File saving (replaces the Claude downloads capability) ---- */
@@ -801,6 +809,64 @@ document.addEventListener("change",e=>{const t=e.target;if(!t||t.id!=="bk-file"|
     const n=k=>d[k]?Object.keys(d[k]).length:0;ui.pendingImport={data:o,c:{savdo:n("savdo"),qarz:n("qarz"),mahsulot:n("mahsulot")}};ui.err=""}
     catch(_){ui.pendingImport=null;ui.err="Bu fayl Sport Up zaxirasi emas."}renderSheet()};fr.readAsText(t.files[0])});
 
+/* ---- Online sync (Supabase) ---- */
+const SB_URL="https://lutjebfzdwbagtbdnrba.supabase.co",SB_KEY="sb_publishable_yLY_7EpqZfh6o9E4IgON5g_Rnhpq6ll";
+const SYNC=(()=>{
+  let sb=null;try{sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:"sportup-auth"}})}catch(e){}
+  const OKEY="sportup-outbox-v1",PKEY="sportup-lastpull-v1";
+  let outbox={};try{outbox=JSON.parse(localStorage.getItem(OKEY)||"{}")||{}}catch(e){}
+  const saveOB=()=>{try{localStorage.setItem(OKEY,JSON.stringify(outbox))}catch(e){}};
+  let session=null,flushing=false,pulling=false,status="",chan=null;
+  const st={get session(){return session},get pending(){return Object.keys(outbox).length},get status(){return status},get ok(){return !!sb}};
+  function enqueue(c,id,doc){outbox[c+"|"+id]={col:c,id,data:doc,deleted:doc===null,v:Date.now()+Math.random()};saveOB();flush()}
+  async function flush(){if(!sb||flushing||!session||!navigator.onLine)return;const items=Object.entries(outbox);if(!items.length)return;flushing=true;
+    try{for(let i=0;i<items.length;i+=200){const part=items.slice(i,i+200);
+        const rows=part.map(([k,x])=>({col:x.col,id:x.id,data:x.deleted?null:x.data,deleted:x.deleted}));
+        const {error}=await sb.from("docs").upsert(rows,{onConflict:"col,id"});if(error)throw error;
+        part.forEach(([k,x])=>{if(outbox[k]&&outbox[k].v===x.v)delete outbox[k]});saveOB()}
+      status=""}catch(e){status="Internet yoki baza bilan muammo, keyinroq yana urinib ko'riladi."}finally{flushing=false}}
+  async function pull(){if(!sb||pulling||!session||!navigator.onLine)return;pulling=true;
+    try{let since=localStorage.getItem(PKEY)||"1970-01-01T00:00:00Z";const from=new Date(new Date(since).getTime()-3000).toISOString();let maxTs=since,off=0;
+      for(;;){const {data,error}=await sb.from("docs").select("col,id,data,deleted,updated_at").gte("updated_at",from).order("updated_at",{ascending:true}).range(off,off+999);
+        if(error)throw error;
+        for(const r of data){if(outbox[r.col+"|"+r.id])continue;LDB.applyRemote(r.col,r.id,r.deleted?null:r.data);if(r.updated_at>maxTs)maxTs=r.updated_at}
+        if(data.length<1000)break;off+=1000}
+      try{localStorage.setItem(PKEY,maxTs)}catch(e){}status=""}
+    catch(e){status="Internet yoki baza bilan muammo, keyinroq yana urinib ko'riladi."}finally{pulling=false}}
+  function live(){if(!sb||chan)return;try{chan=sb.channel("docs-live").on("postgres_changes",{event:"*",schema:"public",table:"docs"},p=>{const r=p.new;if(!r||!r.col)return;if(outbox[r.col+"|"+r.id])return;LDB.applyRemote(r.col,r.id,r.deleted?null:r.data)}).subscribe()}catch(e){}}
+  async function begin(){
+    window.__ldbHook=(c,id,doc)=>enqueue(c,id,doc);
+    const mk="sportup-migrated-"+(session.user&&session.user.id);
+    try{if(!localStorage.getItem(mk)){LDB.all().forEach(([c,id,doc])=>{outbox[c+"|"+id]={col:c,id,data:doc,deleted:false,v:Date.now()+Math.random()}});saveOB();localStorage.setItem(mk,"1")}}catch(e){}
+    await flush();await pull();live();
+    setInterval(()=>{flush();pull()},20000);
+    window.addEventListener("online",()=>{flush();pull()});
+    document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"){flush();pull()}})}
+  async function init(){if(!sb)return null;try{const r=await sb.auth.getSession();session=r.data.session}catch(e){}
+    sb.auth.onAuthStateChange((_e,s)=>{session=s});return session}
+  async function login(email,pass){const {data,error}=await sb.auth.signInWithPassword({email,password:pass});if(error)throw error;session=data.session;return session}
+  async function logout(){try{await sb.auth.signOut()}catch(e){}location.reload()}
+  return Object.assign(st,{init,login,logout,begin,flush,pull})})();
+
+function loginView(err){$(".fab")&&($(".fab").hidden=true);
+  $("#root").innerHTML=`<header class="top"><span class="logo">SPORT<b>UP</b></span></header>
+  <section class="sheet inline" aria-label="Kirish"><h3>Kirish</h3>
+    <p class="note">Do'kon uchun yaratilgan email va parol bilan kiring. Bir marta kirsangiz, keyingi safar so'ramaydi.</p>
+    <form id="lgf" style="display:grid;gap:12px">
+      <div class="field"><label for="lg-e">Email</label><input id="lg-e" type="email" autocomplete="username" inputmode="email" required></div>
+      <div class="field"><label for="lg-p">Parol</label><input id="lg-p" type="password" autocomplete="current-password" required></div>
+      ${err?`<p class="err">${esc(err)}</p>`:""}
+      <button class="btn wide" type="submit" id="lg-b">Kirish</button></form></section>`;
+  $("#lgf").addEventListener("submit",async e=>{e.preventDefault();const b=$("#lg-b");b.disabled=true;b.textContent="Kirilmoqda…";
+    try{await SYNC.login($("#lg-e").value.trim(),$("#lg-p").value);await SYNC.begin();start()}
+    catch(er){const m=String(er&&er.message||"");loginView(/invalid/i.test(m)?"Email yoki parol noto'g'ri.":!navigator.onLine?"Internet yo'q. Birinchi kirish uchun internet kerak.":"Kirib bo'lmadi: "+m)}})}
+
+async function boot(){
+  if(!SYNC.ok){start();return}
+  const s=await SYNC.init();
+  if(!s){loginView("");return}
+  SYNC.begin();start()}
+
 async function start(){
   render();
   db=LDB;dl=DL;try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
@@ -814,7 +880,7 @@ async function start(){
   setDoc.onSnapshot(s=>{if(s.exists){const v=s.data();if(Number(v.usd)>0){rate=Number(v.usd);rateDate=v.date||"";rateVer=true}}redraw()},()=>{});
   let lastDay=today();setInterval(()=>{const t=today();if(t!==lastDay){if(ui.day===lastDay)ui.day=t;lastDay=t;redraw()}},60000);
 }
-start();
+boot();
 })();
 </script>
 
