@@ -56,7 +56,7 @@ button{cursor:pointer}
 .alert.late .t span{color:var(--loss)}
 .alert .s{font-weight:800;font-variant-numeric:tabular-nums}
 /* tabs */
-.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px}
 .tabs button{border:0;background:transparent;border-radius:9px;padding:10px;font-family:var(--f-label);font-weight:700;font-size:13px;letter-spacing:.5px}
 .tabs button[aria-selected="true"]{background:var(--volt);color:var(--volt-ink)}
 .badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--loss);color:#fff;font-family:var(--f-body);font-size:11px;margin-left:6px}
@@ -100,7 +100,7 @@ button{cursor:pointer}
 .pay.two{grid-template-columns:1fr 1fr}
 .pay button.q[aria-pressed="true"]{background:var(--warn);border-color:var(--warn);color:var(--volt-ink)}
 .debtbox{display:grid;gap:12px;padding:12px;border:1.5px solid var(--warn);border-radius:12px}
-.tabs button{font-size:12px;padding:10px 4px}
+.tabs button{font-size:11px;padding:10px 2px;letter-spacing:0}
 .scan{display:flex;align-items:center;gap:10px;border:1.5px dashed var(--volt-text);border-radius:12px;padding:10px 12px;background:var(--surface)}
 .scan .bc{flex:none;width:34px;height:24px;background:repeating-linear-gradient(90deg,var(--fg) 0 2px,transparent 2px 4px,var(--fg) 4px 5px,transparent 5px 8px)}
 .scan input{flex:1;min-width:0;border:0;background:transparent;font-weight:700;font-variant-numeric:tabular-nums;outline:none}
@@ -175,6 +175,7 @@ body{margin:0}
 img{max-width:100%}[hidden]{display:none!important}
 .tops{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 @media(max-width:520px){.top{flex-wrap:wrap}.tops{width:100%;justify-content:flex-start}}
+.sheet.inline{max-width:none;max-height:none;overflow:visible;border-radius:16px;margin-top:12px;padding:16px;animation:none}
 .camveil{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.92);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 #cam-reader{width:min(92vw,420px);border-radius:14px;overflow:hidden;background:#000}
 #cam-reader video{width:100%!important;display:block}
@@ -252,13 +253,14 @@ function render(){
   ${due.length?`<section class="alerts" aria-label="Qarz eslatmalari">${due.map(d=>{const late=daysTo(d.due)<0;return `<button class="alert ${late?"late":""}" data-debt="${esc(d.id)}">
     <span class="ic" aria-hidden="true">!</span><span class="t"><b>${esc(d.name)}</b><span>${esc(dueText(d))}</span></span><span class="s">${fmt(leftOf(d))}</span></button>`}).join("")}</section>`:""}
   <nav class="tabs" role="tablist"><button role="tab" data-tab="savdo" aria-selected="${ui.tab==="savdo"}">SAVDO</button>
+    ${ui.readonly?"":`<button role="tab" data-tab="sotuv" aria-selected="${ui.tab==="sotuv"}">+ SOTUV</button>`}
     <button role="tab" data-tab="qarz" aria-selected="${ui.tab==="qarz"}">QARZLAR${due.length?`<span class="badge">${due.length}</span>`:""}</button>
     <button role="tab" data-tab="mahsulot" aria-selected="${ui.tab==="mahsulot"}">MAHSULOT${lowList().length?`<span class="badge" style="background:var(--warn);color:var(--volt-ink)">${lowList().length}</span>`:""}</button></nav>
-  ${ui.tab==="savdo"?salesView():ui.tab==="qarz"?debtView():productsView()}`;
+  ${ui.tab==="sotuv"?`<section class="sheet inline" id="inl" aria-label="Yangi sotuv">${ui.sheet==="form"?sheetHTML():""}</section>`:ui.tab==="savdo"?salesView():ui.tab==="qarz"?debtView():productsView()}`;
   let fab=$(".fab");
   if(!ui.readonly&&ui.state!=="nodb"){if(!fab){fab=document.createElement("button");fab.className="btn fab";document.body.appendChild(fab)}
     const F={savdo:["new","+ Yangi sotuv"],qarz:["newdebt","+ Yangi qarz"],mahsulot:["newprod","+ Mahsulot"]}[ui.tab];
-    fab.dataset.act=F[0];fab.textContent=F[1];fab.hidden=false}
+    if(!F){fab.hidden=true}else{fab.dataset.act=F[0];fab.textContent=F[1];fab.hidden=false}}
   else if(fab)fab.hidden=true;
   renderSheet();
 }
@@ -508,12 +510,13 @@ function sheetHTML(){
   return "";
 }
 function renderSheet(){let v=$(".veil");if(!ui.sheet){if(v)v.remove();return}
+  if(ui.tab==="sotuv"&&ui.sheet==="form"&&!ui.editId){if(v)v.remove();const c=$("#inl");if(!c){render();return}c.innerHTML=sheetHTML();const s=$("#scan");if(s&&document.activeElement===document.body)s.focus();return}
   if(!v){v=document.createElement("div");v.className="veil";v.innerHTML=`<div class="sheet" role="dialog" aria-modal="true"></div>`;document.body.appendChild(v);v.addEventListener("click",e=>{if(e.target===v)close()})}
   $(".sheet",v).innerHTML=sheetHTML();
   if(ui.sheet==="prodview"){const p=products.find(x=>x.id===ui.editId);const svg=$("#bcsvg");
     if(p&&svg){try{window.JsBarcode(svg,String(p.code),{format:"CODE128",width:2,height:70,fontSize:16,margin:6})}catch(e){$("#bcbox").innerHTML=`<span class="code" style="color:#333">${esc(p.code)}</span>`}}}
   if(ui.sheet==="form"){const s=$("#scan");if(s&&document.activeElement===document.body)s.focus()}}
-function close(){ui.sheet=null;ui.err="";ui.confirmDel=false;ui.editId=null;ui.draft=null;ui.payAmt="";render()}
+function close(){if(ui.tab==="sotuv"&&ui.sheet==="form"&&!ui.editId){ui.tab="savdo";ui.saleDraft=null}ui.sheet=null;ui.err="";ui.confirmDel=false;ui.editId=null;ui.draft=null;ui.payAmt="";render()}
 function liveTotals(){const d=ui.draft;if(!d||!d.items)return;const cost=d.items.reduce((a,i)=>a+itemSom(i)*i.qty,0),total=num(d.total),p=total-cost;
   d.items.forEach((it,k)=>{const v=$("#v"+k);if(v)v.textContent=it.cur==="usd"&&dec(it.cost)?"≈ "+fmt(itemSom(it))+" so'm":""});
   const cs=$("#costsum");if(cs)cs.textContent=fmt(cost)+" so'm";const r=$("#res");if(r){r.classList.toggle("neg",p<0);$("b",r).textContent=(p<0?"−":"")+fmt(Math.abs(p))}
@@ -541,7 +544,10 @@ async function copy(text){try{await navigator.clipboard.writeText(text);toast("N
 
 document.addEventListener("click",async e=>{
   const t=e.target.closest("button");if(!t)return;
-  if(t.dataset.tab){ui.tab=t.dataset.tab;try{localStorage.setItem("daftar-tab",ui.tab)}catch(_){}render();return}
+  if(t.dataset.tab){const nt=t.dataset.tab;
+    if(ui.tab==="sotuv"&&nt!=="sotuv"&&ui.sheet==="form"){ui.saleDraft=ui.draft;ui.sheet=null;ui.draft=null;ui.err=""}
+    if(nt==="sotuv"){if($(".veil"))close();ui.editId=null;ui.draft=ui.saleDraft||newDraft();ui.err="";ui.sheet="form";ui.tab="sotuv";render();setTimeout(()=>{const f=$("#scan");if(f)f.focus()},60);return}
+    ui.tab=nt;try{localStorage.setItem("daftar-tab",ui.tab)}catch(_){}render();return}
   if(t.dataset.shift){const n=shift(ui.day,Number(t.dataset.shift));if(n<=today()){ui.day=n;render()}return}
   if(t.dataset.open){ui.editId=t.dataset.open;ui.confirmDel=false;ui.sheet="view";renderSheet();return}
   if(t.dataset.debt){ui.editId=t.dataset.debt;ui.confirmDel=false;ui.err="";ui.payAmt="";ui.sheet="debtview";renderSheet();return}
@@ -656,7 +662,7 @@ document.addEventListener("click",async e=>{
   if(a==="deldebt"){const d=debts.find(x=>x.id===ui.editId);t.disabled=true;
     try{const s=d&&d.saleId?sales.find(x=>x.id===d.saleId):null;if(s){await col.doc(s.id).delete();await adjustStock(s.items,[])}await dcol.doc(ui.editId).delete();toast("O'chirildi");close()}catch(err){t.disabled=false;writeErr(err)}return}
 });
-function openSale(code){ui.editId=null;ui.draft=newDraft();ui.err="";if(code)addCodeToDraft(code);ui.sheet="form";renderSheet();setTimeout(()=>{const f=$("#scan");if(f)f.focus()},60)}
+function openSale(code){if($(".veil")){const v=$(".veil");v.remove()}ui.editId=null;ui.draft=ui.tab==="sotuv"&&ui.draft?ui.draft:newDraft();ui.err="";if(code)addCodeToDraft(code);ui.sheet="form";ui.tab="sotuv";ui.saleDraft=null;render();setTimeout(()=>{const f=$("#scan");if(f)f.focus()},60)}
 /* stock: subtract what the sale takes now, give back what it took before */
 async function adjustStock(oldItems,newItems){const delta={};
   (oldItems||[]).forEach(i=>{if(i.productId)delta[i.productId]=(delta[i.productId]||0)+(Number(i.qty)||0)});
