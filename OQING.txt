@@ -1,0 +1,19 @@
+SPORT UP SAVDO DAFTARI — iPhone ilovasi (PWA)
+
+1) INTERNETGA JOYLASH (bir marta, kompyuterdan, bepul):
+   - https://app.netlify.com/drop saytini oching, bepul ro'yxatdan o'ting.
+   - "sportup-app" papkasini (zipdan chiqarilgan) sahifaga sudrab tashlang.
+   - Netlify sizga https://....netlify.app manzil beradi. Shu manzil ilovangiz.
+
+2) iPhone'GA O'RNATISH:
+   - Manzilni iPhone'da SAFARI orqali oching (Chrome emas).
+   - Pastdagi "Ulashish" tugmasi -> "Ekranga qo'shish" (Add to Home Screen).
+   - Ekranda "Sport Up" belgisi paydo bo'ladi. Ilovani shu belgidan oching.
+
+3) MUHIM:
+   - Ma'lumot faqat shu telefonda saqlanadi. Haftada bir marta "Zaxira" -> "Zaxira faylini saqlash"
+     bosib, faylni Telegram "Saqlangan xabarlar"ga yuboring.
+   - Yangi telefonga o'tganda: "Zaxira" -> faylni tanlang -> "Ha, shu zaxiradan tiklansin".
+   - "Skaner" tugmasi telefon kamerasi bilan shtrix-kod o'qiydi (birinchi marta kameraga ruxsat so'raydi).
+   - Bluetooth skaner ham ishlaydi: telefonga ulang va kodni o'qiting.
+   - Ilova internetsiz ham ishlaydi.
