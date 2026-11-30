@@ -247,7 +247,7 @@ function dueDebts(){return debts.filter(d=>leftOf(d)>0&&daysTo(d.due)<=ALERT_DAY
 function render(){
   const root=$("#root");const due=dueDebts();
   root.innerHTML=`
-  <header class="top"><span class="logo">SPORT<b>UP</b></span><span class="tops">${ui.readonly?"":`<button class="rate" data-act="rate" aria-label="Dollar kursini o'zgartirish"><span>$1</span> = ${fmt(rate)} so'm</button><button class="rate" data-act="cam" aria-label="Kamera bilan skanerlash">Skaner</button><button class="rate" data-act="backup" aria-label="Zaxira nusxa">Zaxira</button>`}</span></header>
+  <header class="top"><span class="logo">SPORT<b>UP</b></span><span class="tops">${ui.readonly?"":`<button class="rate" data-act="rate" aria-label="Dollar kursini o'zgartirish"><span>$1</span> = ${fmt(rate)} so'm</button><button class="rate" data-act="backup" aria-label="Zaxira nusxa">Zaxira</button>`}</span></header>
   ${ui.state==="nodb"?`<p class="empty">Daftar faqat do'kon egasi uchun. Uni claude.ai'ga kirgan holda, o'z akkauntingizdan oching.</p>`:""}
   ${ui.state==="slow"?`<p class="banner">Ma'lumotlarga hali ulanib bo'lmadi. Internetni tekshiring.</p>`:""}
   ${due.length?`<section class="alerts" aria-label="Qarz eslatmalari">${due.map(d=>{const late=daysTo(d.due)<0;return `<button class="alert ${late?"late":""}" data-debt="${esc(d.id)}">
@@ -402,8 +402,7 @@ function sheetHTML(){
     const cost=d.items.reduce((a,i)=>a+itemSom(i)*i.qty,0);const total=num(d.total);const profit=total-cost;
     return `<h3>${ui.editId?"Sotuvni tahrirlash":"Yangi sotuv"}</h3>
     <span class="step">1. Mahsulotlar</span>
-    <button class="btn sm ghost" data-act="cam">Telefon kamerasi bilan skanerlash</button>
-    ${!d.items.length?`<p class="note">Skanerlang yoki pastdagi "+ Qo'lda qo'shish" bilan yozing.</p>`:""}
+    ${!d.items.length?`<p class="note">Pastdagi "+ Qo'lda qo'shish" bilan mahsulot qo'shing.</p>`:""}
     <datalist id="names">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
     ${d.items.map((it,k)=>`<div class="item">
       <div class="field f-name"><label for="n${k}">Mahsulot nomi</label><input id="n${k}" data-k="${k}" data-f="name" list="names" value="${esc(it.name)}" autocomplete="off" placeholder="Masalan, Butsi"></div>
