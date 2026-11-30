@@ -402,7 +402,6 @@ function sheetHTML(){
     const cost=d.items.reduce((a,i)=>a+itemSom(i)*i.qty,0);const total=num(d.total);const profit=total-cost;
     return `<h3>${ui.editId?"Sotuvni tahrirlash":"Yangi sotuv"}</h3>
     <span class="step">1. Mahsulotlar</span>
-    <label class="scan" for="scan"><span class="bc" aria-hidden="true"></span><input id="scan" inputmode="none" autocomplete="off" placeholder="Shtrix-kodni skanerlang"></label>
     <button class="btn sm ghost" data-act="cam">Telefon kamerasi bilan skanerlash</button>
     ${!d.items.length?`<p class="note">Skanerlang yoki pastdagi "+ Qo'lda qo'shish" bilan yozing.</p>`:""}
     <datalist id="names">${names.map(n=>`<option value="${esc(n)}">`).join("")}</datalist>
